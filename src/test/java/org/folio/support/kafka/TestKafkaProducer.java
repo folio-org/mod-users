@@ -8,6 +8,7 @@ import static org.folio.extensions.KafkaContainerExtension.getTopicName;
 import static org.folio.rest.utils.OkapiConnectionParams.OKAPI_TENANT_HEADER;
 import static org.folio.support.TestConstants.TENANT_NAME;
 
+import java.util.Map;
 import java.util.Properties;
 
 import org.apache.kafka.clients.producer.KafkaProducer;
@@ -44,6 +45,18 @@ public class TestKafkaProducer {
     ProducerRecord<String, String> producerRecord = new ProducerRecord<>(topicName, key, value);
     producerRecord.headers().add(OKAPI_TENANT_HEADER, TENANT_NAME.getBytes());
     LOG.info("Sending message to topic: topic={}, value={}", topicName, value);
+    return kafkaProducer.send(producerRecord).get();
+  }
+
+  @SneakyThrows
+  @SuppressWarnings("UnusedReturnValue")
+  public RecordMetadata sendEvent(String tenantId, String topic, String key, String value,
+                                  Map<String, String> headers) {
+    String topicName = getTopicName(tenantId, topic);
+    ProducerRecord<String, String> producerRecord = new ProducerRecord<>(topicName, key, value);
+    producerRecord.headers().add(OKAPI_TENANT_HEADER, tenantId.getBytes());
+    headers.forEach((name, headerValue) -> producerRecord.headers().add(name, headerValue.getBytes()));
+    LOG.info("Sending message to topic: topic={}, headers={}, value={}", topicName, headers, value);
     return kafkaProducer.send(producerRecord).get();
   }
 
