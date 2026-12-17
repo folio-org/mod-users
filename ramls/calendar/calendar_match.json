@@ -1,0 +1,62 @@
+{
+  "$schema": "http://json-schema.org/draft-04/schema#",
+  "description": "A record whose date equals one of the target dates of a calendar-based intent",
+  "type": "object",
+  "javaType": "org.folio.rest.jaxrs.model.CalendarMatch",
+  "properties": {
+    "intent": {
+      "description": "The calendar-based intent, e.g. InvoicePaymentDue",
+      "type": "string"
+    },
+    "entityType": {
+      "description": "Type of the matched record, e.g. invoice",
+      "type": "string"
+    },
+    "recordId": {
+      "description": "UUID of the matched record",
+      "$ref": "../raml-util/schemas/uuid.schema"
+    },
+    "targetDate": {
+      "description": "The record's date, one of the rule's target dates (YYYY-MM-DD)",
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+    },
+    "createdByUserId": {
+      "description": "UUID of the user who created the record",
+      "$ref": "../raml-util/schemas/uuid.schema"
+    },
+    "assigneeUserIds": {
+      "description": "UUIDs of the users the record is assigned to, e.g. an order's assignee or the members of a task's team",
+      "type": "array",
+      "items": {
+        "$ref": "../raml-util/schemas/uuid.schema"
+      }
+    },
+    "identifiers": {
+      "description": "Human-readable identifiers of the record, field name to value, e.g. vendorInvoiceNo, poNumber, or poLineNumber and titleOrPackage",
+      "type": "object",
+      "javaType": "org.folio.rest.jaxrs.model.CalendarMatchIdentifiers",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "parentId": {
+      "description": "UUID of the parent record, e.g. the purchase order of an order line",
+      "$ref": "../raml-util/schemas/uuid.schema"
+    },
+    "acqUnitIds": {
+      "description": "UUIDs of the acquisition units the record belongs to",
+      "type": "array",
+      "items": {
+        "$ref": "../raml-util/schemas/uuid.schema"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "intent",
+    "entityType",
+    "recordId",
+    "targetDate"
+  ]
+}

@@ -10,6 +10,7 @@ import io.vertx.core.Vertx;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.folio.rest.resource.interfaces.InitAPI;
+import org.folio.verticle.CalendarTriggerConsumersVerticle;
 import org.folio.verticle.ConsortiumCreateEventConsumersVerticle;
 import org.folio.verticle.ConsortiumDeleteEventConsumersVerticle;
 import org.folio.verticle.ConsortiumUpdateEventConsumersVerticle;
@@ -62,10 +63,17 @@ public class InitAPIs implements InitAPI {
         .setThreadingModel(ThreadingModel.WORKER)
         .setInstances(usersConsortiumConsumerInstancesNumber));
 
+    var calendarTriggerEventConsumer = vertx.deployVerticle(
+      CalendarTriggerConsumersVerticle.class.getName(),
+      new DeploymentOptions()
+        .setThreadingModel(ThreadingModel.WORKER)
+        .setInstances(1));
+
     return Future.all(Arrays.asList(
       consortiumCreateEventConsumer,
       consortiumDeleteEventConsumer,
-      consortiumUpdateEventConsumer
+      consortiumUpdateEventConsumer,
+      calendarTriggerEventConsumer
     ));
   }
 

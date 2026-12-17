@@ -1,0 +1,17 @@
+#%RAML 1.0
+# Only types, no resources: Kafka events exchanged with mod-notification-center for calendar-based notifications.
+# The schemas are copies of acq-models/common/schemas/calendar_*.json
+title: Calendar notifications events
+version: v1.0
+protocols: [ HTTP, HTTPS ]
+baseUri: http://github.com/folio-org/mod-users
+
+documentation:
+  - title: Calendar notifications events
+    content: Kafka events exchanged with mod-notification-center for calendar-based notifications
+
+types:
+  calendar-trigger-event: !include calendar/calendar_trigger_event.json
+  calendar-trigger-rule: !include calendar/calendar_trigger_rule.json
+  calendar-match-event: !include calendar/calendar_match_event.json
+  calendar-match: !include calendar/calendar_match.json
