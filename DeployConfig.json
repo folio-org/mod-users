@@ -1,0 +1,405 @@
+{
+  "description": "mod-users configuration template. Default values are calibrated against a reference bugfest environment (tebfcon-mod-users revision 18, image 19.6.2; 3 standalone tenants and 11 consortia tenants); see ADR-0013 (Module configuration management). mod-users is an RMB (Vert.x) storage module: it keeps users, patron groups, address types, custom fields and profile pictures in PostgreSQL, publishes user events to Kafka and consumes consortium and calendar events. Resource values and JVM limits must be adjusted to the target host capacity.",
+  "moduleDefaults": {
+    "resources": [
+      {
+        "name": "cpu",
+        "value": "64",
+        "description": "CPU units for the mod-users container. Value taken from bugfest"
+      },
+      {
+        "name": "memory",
+        "value": "1024",
+        "description": "Memory hard limit for the mod-users container in MiB. Value taken from bugfest"
+      },
+      {
+        "name": "memoryReservation",
+        "value": "896",
+        "description": "Memory reservation (soft limit) for the mod-users container in MiB. Value taken from bugfest"
+      }
+    ],
+    "java": [
+      {
+        "name": "xmx",
+        "value": "768m",
+        "description": "Maximum Java heap size. Value taken from bugfest; lower it if the container memory limit is reduced"
+      },
+      {
+        "name": "MetaspaceSize",
+        "value": "88m",
+        "description": "Threshold for the first metaspace garbage collection (not a limit). Value taken from bugfest"
+      },
+      {
+        "name": "MaxMetaspaceSize",
+        "value": "128m",
+        "description": "Maximum Java metaspace size. Value taken from bugfest"
+      }
+    ],
+    "deployment": {
+      "isHaSupported": true,
+      "replicasRecommendedCount": 2,
+      "description": "All state is in PostgreSQL (and in object storage, if it is enabled), and replicas share Kafka consumer groups, so they can run side by side. User expiration, event outbox processing and profile picture cleanup are started by the timer interface, not by in-process timers. Bugfest runs 2 replicas."
+    },
+    "kong": {
+      "timeouts": {
+        "connect": "60s",
+        "send": "60s",
+        "read": "60s"
+      },
+      "description": "Default Kong proxy timeouts are sufficient. Bugfest has no custom timeout for this module."
+    },
+    "EnvVars": [
+      {
+        "name": "DB_HOST",
+        "value": null,
+        "description": "PostgreSQL database host",
+        "type": "DB",
+        "essential": true
+      },
+      {
+        "name": "DB_PORT",
+        "value": "5432",
+        "description": "PostgreSQL database port",
+        "type": "DB",
+        "essential": true
+      },
+      {
+        "name": "DB_USERNAME",
+        "value": null,
+        "description": "PostgreSQL database username (sourced from the secret store)",
+        "type": "DB",
+        "essential": true
+      },
+      {
+        "name": "DB_PASSWORD",
+        "value": null,
+        "description": "PostgreSQL database password (sourced from the secret store)",
+        "type": "DB",
+        "essential": true
+      },
+      {
+        "name": "DB_DATABASE",
+        "value": null,
+        "description": "PostgreSQL database name that holds the per-tenant mod-users schemas",
+        "type": "DB",
+        "essential": true
+      },
+      {
+        "name": "DB_HOST_READER",
+        "value": null,
+        "description": "Optional read replica host for read queries; used only together with DB_PORT_READER",
+        "type": "DB",
+        "essential": false
+      },
+      {
+        "name": "DB_PORT_READER",
+        "value": null,
+        "description": "Port of the read replica set in DB_HOST_READER",
+        "type": "DB",
+        "essential": false
+      },
+      {
+        "name": "DB_SERVER_PEM",
+        "value": null,
+        "description": "PEM certificate used to validate the PostgreSQL server; when set, connections require TLSv1.3",
+        "type": "DB",
+        "essential": false
+      },
+      {
+        "name": "DB_MAXPOOLSIZE",
+        "value": "20",
+        "description": "Maximum number of database connections per tenant that one instance opens. Value taken from bugfest; the module descriptor has 5 and the RMB default is 4",
+        "type": "DB",
+        "essential": false
+      },
+      {
+        "name": "DB_MAXSHAREDPOOLSIZE",
+        "value": null,
+        "description": "One connection pool limit shared by all tenants. Not set on bugfest; the RMB documentation advises against its use (RMB-1030)",
+        "type": "DB",
+        "essential": false
+      },
+      {
+        "name": "DB_CONNECTIONRELEASEDELAY",
+        "value": "60000",
+        "description": "Idle time in milliseconds before a pooled connection is closed; 0 keeps idle connections open (RMB default)",
+        "type": "DB",
+        "essential": false
+      },
+      {
+        "name": "DB_MAX_LIFETIME",
+        "value": "1800000",
+        "description": "Maximum lifetime of a pooled connection in milliseconds; 0 means unlimited (RMB default)",
+        "type": "DB",
+        "essential": false
+      },
+      {
+        "name": "DB_RECONNECTATTEMPTS",
+        "value": "0",
+        "description": "Number of retries when a database connection cannot be established; 0 disables reconnecting (RMB default)",
+        "type": "DB",
+        "essential": false
+      },
+      {
+        "name": "DB_RECONNECTINTERVAL",
+        "value": "1000",
+        "description": "Interval in milliseconds between reconnect attempts. Applies when DB_RECONNECTATTEMPTS is above 0 (Vert.x default)",
+        "type": "DB",
+        "essential": false
+      },
+      {
+        "name": "DB_QUERYTIMEOUT",
+        "value": "60000",
+        "description": "Query timeout in milliseconds, passed to the RMB database configuration (module descriptor value; not set on bugfest). RMB applies it only to operations that read this setting explicitly",
+        "type": "DB",
+        "essential": false
+      },
+      {
+        "name": "DB_CHARSET",
+        "value": "UTF-8",
+        "description": "Database client character set (module descriptor value; not set on bugfest)",
+        "type": "DB",
+        "essential": false
+      },
+      {
+        "name": "DB_EXPLAIN_QUERY_THRESHOLD",
+        "value": "300000",
+        "description": "Queries slower than this many milliseconds are run again with EXPLAIN ANALYZE and logged. Value taken from bugfest, which effectively turns the analysis off; the RMB default is 1000",
+        "type": "DB",
+        "essential": false
+      },
+      {
+        "name": "KAFKA_ENABLE",
+        "value": "true",
+        "description": "Turns Kafka on or off. When false, the module publishes no events and starts no consumers (module default)",
+        "type": "KAFKA",
+        "essential": false
+      },
+      {
+        "name": "KAFKA_HOST",
+        "value": null,
+        "description": "Kafka broker host. Required unless KAFKA_ENABLE is false",
+        "type": "KAFKA",
+        "essential": true
+      },
+      {
+        "name": "KAFKA_PORT",
+        "value": "9092",
+        "description": "Kafka broker port",
+        "type": "KAFKA",
+        "essential": true
+      },
+      {
+        "name": "REPLICATION_FACTOR",
+        "value": "2",
+        "description": "Replication factor for the Kafka topics that this module creates. Value taken from bugfest; the module default is 1. It must not exceed the number of brokers",
+        "type": "KAFKA",
+        "essential": false
+      },
+      {
+        "name": "MAX_REQUEST_SIZE",
+        "value": "1048576",
+        "description": "Maximum size of a Kafka producer request in bytes (module default)",
+        "type": "KAFKA",
+        "essential": false
+      },
+      {
+        "name": "KAFKA_PRODUCER_TENANT_COLLECTION",
+        "value": "ALL",
+        "description": "Sends events to tenant collection topics that use this qualifier instead of one topic per tenant. It must match [A-Z][A-Z0-9]{0,30} and be the same for all modules. Value taken from bugfest; when it is not set, topics are per tenant",
+        "type": "KAFKA",
+        "essential": false
+      },
+      {
+        "name": "KAFKA_TENANT_FILTER_ENABLED",
+        "value": "false",
+        "description": "Enables filtering of consumed Kafka records by tenant entitlement (library default). Keep it false: the consortium consumers of this module do not pass a module id yet, and the library refuses to start such consumers when filtering is on",
+        "type": "KAFKA",
+        "essential": false
+      },
+      {
+        "name": "KAFKA_TENANT_FILTER_TENANT_DISABLED_STRATEGY",
+        "value": "SKIP",
+        "description": "Handling of a record for a tenant without entitlement: ACCEPT, SKIP or FAIL. Applies when KAFKA_TENANT_FILTER_ENABLED is true (library default)",
+        "type": "KAFKA",
+        "essential": false
+      },
+      {
+        "name": "KAFKA_TENANT_FILTER_ALL_TENANTS_DISABLED_STRATEGY",
+        "value": "FAIL",
+        "description": "Handling of a record when no tenant is entitled: ACCEPT, SKIP or FAIL. Applies when KAFKA_TENANT_FILTER_ENABLED is true (library default)",
+        "type": "KAFKA",
+        "essential": false
+      },
+      {
+        "name": "KAFKA_TENANT_FILTER_ENTITLEMENT_REFRESH_INTERVAL_SECONDS",
+        "value": "900",
+        "description": "Interval in seconds for refreshing the tenant entitlement cache. Applies when KAFKA_TENANT_FILTER_ENABLED is true (library default)",
+        "type": "KAFKA",
+        "essential": false
+      },
+      {
+        "name": "KAFKA_TENANT_FILTER_ENTITLEMENT_LOOKUP_TIMEOUT_SECONDS",
+        "value": "5",
+        "description": "Timeout in seconds for one tenant entitlement lookup. Applies when KAFKA_TENANT_FILTER_ENABLED is true (library default)",
+        "type": "KAFKA",
+        "essential": false
+      },
+      {
+        "name": "users.kafka.UsersConsumer.loadLimit",
+        "value": "5",
+        "description": "Maximum number of records that one Kafka consumer processes at the same time before it pauses (module default)",
+        "type": "KAFKA",
+        "essential": false
+      },
+      {
+        "name": "users.consortium.kafka.consumer.instancesNumber",
+        "value": "1",
+        "description": "Number of consumer verticle instances for each consortium event: create, update and delete (module default)",
+        "type": "KAFKA",
+        "essential": false
+      },
+      {
+        "name": "CALENDAR_MATCH_CHUNK_SIZE",
+        "value": "500",
+        "description": "Number of users in one calendar match event (module default)",
+        "type": "FUNCTIONAL",
+        "essential": false
+      },
+      {
+        "name": "AWS_URL",
+        "value": null,
+        "description": "Object storage (S3 or MinIO) endpoint for profile pictures. Required only when a tenant enables object storage in PROFILE_PICTURE_CONFIG; by default pictures are stored in the database",
+        "type": "S3",
+        "essential": false
+      },
+      {
+        "name": "AWS_REGION",
+        "value": null,
+        "description": "Region of the object storage bucket. Required only when object storage is enabled",
+        "type": "S3",
+        "essential": false
+      },
+      {
+        "name": "AWS_BUCKET",
+        "value": null,
+        "description": "Existing bucket for profile pictures. Required only when object storage is enabled",
+        "type": "S3",
+        "essential": false
+      },
+      {
+        "name": "AWS_ACCESS_KEY_ID",
+        "value": null,
+        "description": "Object storage access key (sourced from the secret store). When it is not set, the client uses an IAM role, if one is available. Not set on bugfest",
+        "type": "S3",
+        "essential": false
+      },
+      {
+        "name": "AWS_SECRET_ACCESS_KEY",
+        "value": null,
+        "description": "Object storage secret key (sourced from the secret store). When it is not set, the client uses an IAM role, if one is available. Not set on bugfest",
+        "type": "S3",
+        "essential": false
+      },
+      {
+        "name": "ENV",
+        "value": null,
+        "description": "Logical deployment name used as the Kafka topic prefix; it must match the other modules. The module default is folio",
+        "type": "CONFIG",
+        "essential": true
+      },
+      {
+        "name": "OKAPI_URL",
+        "value": null,
+        "description": "Base URL (the sidecar of this module on Eureka) for tenant entitlement lookups. Used only when KAFKA_TENANT_FILTER_ENABLED is true",
+        "type": "CONFIG",
+        "essential": false
+      },
+      {
+        "name": "JAVA_OPTIONS",
+        "value": "-Dhttp.port=8082",
+        "description": "JVM options for the module process. -Dhttp.port=8082 moves the module off its default port 8081, which the Eureka sidecar uses. Heap and metaspace sizes are in the java section",
+        "type": "CONFIG",
+        "essential": false
+      },
+      {
+        "name": "LOG4J_CONFIGURATION_FILE",
+        "value": null,
+        "description": "Location of an external Log4j2 configuration that overrides the bundled log4j2.properties",
+        "type": "CONFIG",
+        "essential": false
+      }
+    ]
+  },
+  "sidecarDefaults": {
+    "resources": [
+      {
+        "name": "cpu",
+        "value": "64",
+        "description": "CPU units for the sidecar container. Value taken from bugfest"
+      },
+      {
+        "name": "memory",
+        "value": "1024",
+        "description": "Memory hard limit for the sidecar container in MiB. Value taken from bugfest"
+      },
+      {
+        "name": "memoryReservation",
+        "value": "512",
+        "description": "Memory reservation (soft limit) for the sidecar container in MiB. Value taken from bugfest"
+      }
+    ],
+    "java": [
+      {
+        "name": "xms",
+        "value": "128m",
+        "description": "Initial Java heap size"
+      },
+      {
+        "name": "xmx",
+        "value": "256m",
+        "description": "Maximum Java heap size"
+      },
+      {
+        "name": "MaxMetaspaceSize",
+        "value": "96m",
+        "description": "Maximum Java metaspace size"
+      },
+      {
+        "name": "UseZGC",
+        "value": "true",
+        "description": "Use the ZGC low-pause collector"
+      }
+    ],
+    "EnvVars": [
+      {
+        "name": "ENV",
+        "value": null,
+        "description": "Deployment environment identifier; it must match the ENV of the module",
+        "type": "CONFIG",
+        "essential": true
+      },
+      {
+        "name": "MODULE_NAME",
+        "value": "mod-users",
+        "description": "Name of the backend module that the sidecar fronts",
+        "type": "CONFIG",
+        "essential": true
+      },
+      {
+        "name": "MODULE_URL",
+        "value": null,
+        "description": "Internal URL (host and port) at which the sidecar reaches the mod-users container",
+        "type": "CONFIG",
+        "essential": true
+      },
+      {
+        "name": "MODULE_VERSION",
+        "value": null,
+        "description": "Version of the mod-users module deployed with this sidecar",
+        "type": "CONFIG",
+        "essential": true
+      }
+    ]
+  }
+}
