@@ -118,6 +118,25 @@ class CalendarTriggerIT extends AbstractRestTest {
   }
 
   @Test
+  void publishesActiveUsersWithoutType() {
+    // the type is optional outside of ECS: ui-users may save it as an empty string or leave it out
+    var missingType = createUser("no-type", null, true, TARGET_DATE_1);
+    var emptyType = createUser("empty-type", "", true, TARGET_DATE_1);
+    createUser("no-type-inactive", null, false, TARGET_DATE_1);
+    createUser("empty-type-inactive", "", false, TARGET_DATE_1);
+    createUser("no-type-other-date", null, true, OTHER_DATE);
+    createUser("patron-1", "patron", true, TARGET_DATE_1);
+    createUser("patron-upper-case", "Patron", true, TARGET_DATE_1);
+    var triggerId = UUID.randomUUID().toString();
+
+    sendTrigger(triggerId, "mod-users", "UserExpirationDate");
+
+    awaitUntilAsserted(() -> assertThat(matches(triggerId), hasSize(2)));
+    assertThat(matches(triggerId).stream().map(m -> m.getString("recordId")).toList(),
+      containsInAnyOrder(missingType.getId(), emptyType.getId()));
+  }
+
+  @Test
   void matchesTargetDatesAsDaysInTenantTimeZone() {
     // ui-users stores the end of the picked day in the tenant's time zone, as UTC
     var endOfJan15InNewYork = createUserExpiringAt("ny-end-of-day", "2027-01-16T04:59:59.999Z");

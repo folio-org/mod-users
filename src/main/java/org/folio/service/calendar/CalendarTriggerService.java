@@ -24,7 +24,8 @@ import io.vertx.core.Future;
  * <p>The target dates are days in the tenant's time zone, sent in the event's timeZone (UTC when it is missing),
  * because a user's expiration date is stored as an instant at the end of the picked day in that zone.
  *
- * <p>mod-users only picks active staff users.
+ * <p>mod-users only picks active staff users: everyone except patron, system, shadow and DCB users, so users without
+ * a type are picked too.
  */
 public class CalendarTriggerService {
 

@@ -10,6 +10,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -38,10 +39,15 @@ public class CalendarUserRepository {
   // The format mod-users stores dates in, e.g. 2027-01-16T04:59:59.999+00:00
   private static final DateTimeFormatter STORED_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSS'+00:00'");
 
+  private static final String[] NOT_STAFF_TYPES =
+    Stream.of(UserType.PATRON, UserType.SYSTEM, UserType.SHADOW, UserType.DCB)
+      .map(UserType::getTypeName)
+      .toArray(String[]::new);
+
   // The text bounds $1/$2 let the existing users_expirationdate_idx index, left(jsonb->>'expirationDate', 600),
   // narrow the rows; they are a day wider than the target days so a value stored with another offset is not
   // missed. Each day is then checked exactly as a timestamptz range [day_start, day_end).
-  // Only active staff users can log in to FOLIO; patron, system, shadow and DCB users are left out.
+  // Only active staff users are picked; the type may be missing or empty, hence the coalesce.
   private static final String SELECT_BY_EXPIRATION_DATE_SQL = """
     SELECT id, (jsonb->>'expirationDate')::timestamptz AS expiration_date, jsonb->>'username' AS username
     FROM %s.%s
@@ -50,7 +56,7 @@ public class CalendarUserRepository {
       AND EXISTS (SELECT 1 FROM unnest($3::timestamptz[], $4::timestamptz[]) AS day(day_start, day_end)
         WHERE (jsonb->>'expirationDate')::timestamptz >= day.day_start
           AND (jsonb->>'expirationDate')::timestamptz < day.day_end)
-      AND jsonb->>'type' = $5
+      AND lower(coalesce(jsonb->>'type', '')) <> ALL($5::text[])
       AND jsonb->>'active' = 'true'
       AND id > $6
     ORDER BY id
@@ -67,7 +73,7 @@ public class CalendarUserRepository {
 
   /**
    * Returns a page of the active staff users whose expiration date, in the given time zone, is one of the given
-   * dates, ordered by id.
+   * dates, ordered by id. Users without a type count as staff.
    *
    * @param expirationDates the dates to match (YYYY-MM-DD), in the given time zone
    * @param zone            the tenant's time zone; the match's target date is the expiration date in it
@@ -86,7 +92,7 @@ public class CalendarUserRepository {
     var upperBound = STORED_FORMAT.format(dayEnds[dayEnds.length - 1].plusDays(1));
 
     var sql = SELECT_BY_EXPIRATION_DATE_SQL.formatted(PostgresClient.convertToPsqlStandard(tenantId), USER_TABLE);
-    var params = Tuple.of(lowerBound, upperBound, dayStarts, dayEnds, UserType.STAFF.getTypeName(),
+    var params = Tuple.of(lowerBound, upperBound, dayStarts, dayEnds, NOT_STAFF_TYPES,
       UUID.fromString(afterId), limit);
     return postgresClient.execute(sql, params)
       .map(rows -> {
